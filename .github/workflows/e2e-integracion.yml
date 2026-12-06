@@ -185,7 +185,52 @@ jobs:
           set -e
           printf '%s\n' "$rc" > artifacts/salud-exit-code.txt
           cat artifacts/salud-output.log
-          exit "$rc"
+          if [[ "$rc" -ne 0 ]]; then
+            exit "$rc"
+          fi
+
+          # /health/live solo confirma que M8 atiende HTTP. /health/ready además
+          # verifica sus consumidores/relay RabbitMQ y las dependencias de recibos.
+          if node --input-type=module > artifacts/m8-readiness-output.log 2>&1 <<'JS'
+          const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          const deadline = Date.now() + 120_000;
+          let last = { status: 'unavailable' };
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch('http://127.0.0.1:18000/health/ready', {
+                signal: AbortSignal.timeout(5000),
+              });
+              const body = await response.json();
+              const dependencies = body.dependencies ?? {};
+              last = {
+                httpStatus: response.status,
+                status: body.status ?? 'unknown',
+                postgres: dependencies.postgres?.status ?? 'unknown',
+                redis: dependencies.redis?.status ?? 'unknown',
+                rabbitmq: dependencies.rabbitmq?.status ?? 'unknown',
+                payments: dependencies.payments?.status ?? 'unknown',
+              };
+              if (response.ok && last.status === 'ok' &&
+                  Object.values(dependencies).every((dependency) => dependency.status === 'available')) {
+                console.log(`M8 listo: ${JSON.stringify(last)}`);
+                process.exit(0);
+              }
+            } catch (error) {
+              last = { status: 'unavailable', reason: error.name };
+            }
+            await delay(2000);
+          }
+          console.error(`M8 no alcanzó readiness en 120 s: ${JSON.stringify(last)}`);
+          process.exit(1);
+          JS
+          then
+            readiness_rc=0
+          else
+            readiness_rc=$?
+          fi
+          printf '%s\n' "$readiness_rc" > artifacts/m8-readiness-exit-code.txt
+          cat artifacts/m8-readiness-output.log
+          exit "$readiness_rc"
 
       - name: Ejecutar E2E integral
         id: e2e
@@ -233,6 +278,14 @@ jobs:
               printf '\n===== %s state=%s health=%s =====\n' "$name" "$state" "$health" >> artifacts/unhealthy-container-logs.txt
               docker logs --tail 200 "$id" >> artifacts/unhealthy-container-logs.txt 2>&1 || true
             fi
+          done
+          : > artifacts/diagnostic-service-logs.txt
+          for service in m3-conductor-api m5-dispatch-service m6-viajes m8-app rabbitmq; do
+            for id in $(docker compose ps -q "$service" 2>/dev/null); do
+              name=$(docker inspect --format '{{.Name}}' "$id" 2>/dev/null | sed 's#^/##' || echo "$service")
+              printf '\n===== %s (service=%s) =====\n' "$name" "$service" >> artifacts/diagnostic-service-logs.txt
+              docker logs --tail 250 "$id" >> artifacts/diagnostic-service-logs.txt 2>&1 || true
+            done
           done
           if docker inspect m8-m7-sandbox >/dev/null 2>&1; then
             docker logs --tail 200 m8-m7-sandbox > artifacts/m7-sandbox.log 2>&1 || true
@@ -331,7 +384,7 @@ jobs:
           | Infraestructura | {stages[0]} | `docker compose up --wait` |
           | M1, M3, M4 y M2 | {stages[1]} | Una sola réplica M2; gateway temporal dirigido a `m2-api-1`. |
           | M5, M6, M8 y M9 | {stages[2]} | No se levanta M7 real. |
-          | Salud M1-M9 | {health} | `node --env-file=.env tests-integracion/salud.mjs` |
+          | Salud M1-M9 y readiness de M8 | {health} | `salud.mjs` más `/health/ready` con dependencias disponibles (incluye consumidores RabbitMQ). |
           | E2E | {overall if passed_all else 'FAIL/UNVERIFIED'} | Exit code: {exit_code}; {counts}. |
 
           **Comando E2E:** `node --env-file=.env --test tests-integracion/flujo-completo.e2e.mjs`
@@ -342,7 +395,7 @@ jobs:
           - M7 es el sandbox contractual `m8-m7-sandbox`, en memoria; esto no valida la persistencia real de M7 en Supabase ni Mercado Pago.
           - M3 usa valores Supabase deliberadamente inválidos para activar su fallback local; esto no valida persistencia real de M3 en Supabase.
           - M2 se ejecuta con una réplica para reducir recursos; no se valida alta disponibilidad.
-          - La salida íntegra, exit code, `docker compose ps` y logs de contenedores unhealthy/exited están en este artefacto; los secretos se redactan y `.env` no se incluye.
+          - La salida íntegra, exit code, `docker compose ps`, logs de contenedores unhealthy/exited y logs diagnósticos de M3/M5/M6/M8/RabbitMQ están en este artefacto; los secretos se redactan y `.env` no se incluye.
           """
           Path("artifacts/runtime-validation-report.md").write_text(report, encoding="utf-8")
           PY
