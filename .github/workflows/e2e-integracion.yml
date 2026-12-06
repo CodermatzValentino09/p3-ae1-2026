@@ -46,7 +46,6 @@ jobs:
               echo "::error::El GitHub Secret $name no puede contener saltos de línea."
               exit 1
             fi
-            printf '::add-mask::%s\n' "$value"
           done
           if (( ${#QR_INTERNAL_API_KEY} < 16 )); then
             echo '::error::QR_INTERNAL_API_KEY debe tener al menos 16 caracteres.'
@@ -78,6 +77,9 @@ jobs:
               "M9_DISPATCH_AUTH_TOKEN": os.environ["M9_DISPATCH_AUTH_TOKEN"],
               "M1_OPERADOR_PASSWORD": os.environ["M1_OPERADOR_PASSWORD"],
               "M1_OPERADOR_EMAIL": "operador@movilidad.com",
+              # M2's Compose defaults INTERNAL_API_KEY to this value; M8 requires
+              # the matching M2_INTERNAL_API_KEY to finish starting.
+              "M2_INTERNAL_API_KEY": "internal-dev",
               # M3 requiere estas variables. El hostname deliberadamente inválido
               # activa su fallback local; no representa persistencia Supabase.
               "SUPABASE_URL": "https://supabase.invalid",
