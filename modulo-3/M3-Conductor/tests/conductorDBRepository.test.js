@@ -50,6 +50,53 @@ test.describe('conductorDBRepository.crearConductor', () => {
     expect(upsert.mock.calls[0][0]).toMatchObject({ usuario_id: 'cond_alta_2', tipo_vehiculo: 'auto', habilitado: 'pendiente' });
     expect(upsert.mock.calls[0][1]).toEqual({ onConflict: 'usuario_id' });
   });
+
+  test('crea el perfil en memoria si falla el upsert inicial', { tag: '@unit' }, async () => {
+    const upsert = createMockFn().mockResolvedValue({ error: new Error('Supabase no disponible') });
+    const from = createMockFn().mockReturnValue({ upsert });
+    getSupabaseClient.mockReturnValue({ from });
+
+    const creado = await conductorDBRepository.crearConductor({
+      usuarioID: 'cond_alta_fallback',
+      ciudad: 'Corrientes',
+      tipovehiculo: 'auto'
+    }, { conservarExistente: true });
+
+    expect(creado).toMatchObject({ usuarioID: 'cond_alta_fallback', habilitado: 'pendiente' });
+    getSupabaseClient.mockReturnValue(null);
+    expect(await conductorDBRepository.obtenerPerfilPorId('cond_alta_fallback')).toMatchObject({
+      usuarioID: 'cond_alta_fallback',
+      habilitado: 'pendiente'
+    });
+  });
+
+  test('usa memoria si falla el upsert al conservar el perfil existente', { tag: '@unit' }, async () => {
+    await conductorDBRepository.crearConductor({
+      usuarioID: 'cond_alta_existente',
+      ciudad: 'Corrientes',
+      tipovehiculo: 'auto',
+      habilitado: 'activo'
+    });
+
+    const upsert = createMockFn().mockResolvedValue({ error: new Error('Supabase no disponible') });
+    const from = createMockFn().mockReturnValue({ upsert });
+    getSupabaseClient.mockReturnValue({ from });
+
+    await conductorDBRepository.crearConductor({
+      usuarioID: 'cond_alta_existente',
+      ciudad: 'No especificada',
+      tipovehiculo: 'auto',
+      habilitado: 'pendiente'
+    }, { conservarExistente: true });
+
+    getSupabaseClient.mockReturnValue(null);
+    expect(await conductorDBRepository.obtenerPerfilPorId('cond_alta_existente')).toMatchObject({
+      usuarioID: 'cond_alta_existente',
+      ciudad: 'Corrientes',
+      habilitado: 'activo'
+    });
+    expect(upsert.mock.calls[0][1]).toStrictEqual({ onConflict: 'usuario_id', ignoreDuplicates: true });
+  });
 });
 
 test.describe('conductorDBRepository (RF 3.1 - Persistencia y fallback en memoria)', () => {
@@ -144,6 +191,39 @@ test.describe('conductorDBRepository (RF 3.1 - Persistencia y fallback en memori
       });
       expect(typeof mockSupabase.update.calls[0][0].updated_at).toBe('string');
       expect(mockSupabase.eq.calls.some((c) => c[0] === 'usuario_id' && c[1] === 'cond_001')).toBe(true);
+    });
+
+    test('actualiza el estado en memoria si falla la escritura en Supabase', { tag: '@unit' }, async () => {
+      const mockSupabase = {
+        from: createMockFn().mockReturnThis(),
+        select: createMockFn().mockReturnThis(),
+        eq: createMockFn(),
+        maybeSingle: createMockFn().mockResolvedValue({
+          data: null,
+          error: new Error('Supabase no disponible')
+        }),
+        update: createMockFn().mockReturnThis()
+      };
+      mockSupabase.eq.mockImplementation(function eqImpl() {
+        if (mockSupabase.update.calls.length > 0) {
+          return Promise.resolve({ error: new Error('Supabase no disponible') });
+        }
+        return mockSupabase;
+      });
+      getSupabaseClient.mockReturnValue(mockSupabase);
+
+      const resultado = await conductorDBRepository.actualizarHabilitado('cond_003', 'activo');
+
+      getSupabaseClient.mockReturnValue(null);
+      expect(resultado).toStrictEqual({
+        usuarioID: 'cond_003',
+        habilitado: 'activo',
+        habilitadoAnterior: 'pendiente'
+      });
+      expect(await conductorDBRepository.obtenerHabilitadoPorId('cond_003')).toStrictEqual({
+        usuarioID: 'cond_003',
+        habilitado: 'activo'
+      });
     });
   });
 
