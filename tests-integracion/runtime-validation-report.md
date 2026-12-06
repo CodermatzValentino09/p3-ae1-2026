@@ -1,10 +1,30 @@
 # Informe de validación de integración E2E
 
-**Generado:** 2026-12-06T02:07:08-03:00
+**Generado:** 2026-12-06
 **Objetivo:** integración local de los nueve módulos  
 **Suite:** `node --env-file=.env --test tests-integracion/flujo-completo.e2e.mjs`
 
-## Veredicto
+## Resultado más reciente: GitHub Actions #5
+
+[Corrida #5](https://github.com/CodermatzValentino09/p3-ae1-2026/actions/runs/47613195665),
+commit `4c71038bd06afc4e2b49ab6e2b69430ac37f7cbe` en `main`: **FAIL**.
+Las etapas A/B/C y salud de M1-M9 pasaron; el E2E terminó con exit code 1,
+17 aprobadas y 2 fallidas de 19.
+
+- **M3:** `POST /api/conductores/me` devolvió HTTP 503. Con la URL Supabase
+  deliberadamente inválida, el alta con `conservarExistente` y la posterior
+  aprobación propagaban errores en vez de continuar con el fallback en memoria.
+- **M8:** el comprobante no apareció en 60 segundos (HTTP 404). El artefacto de
+  esa corrida no conservó logs de los contenedores saludables, así que no puede
+  confirmarse independientemente la causa. La falla M3 impidió completar el
+  perfil y vehículo consultados por M8, por lo que podría ser consecuencia.
+
+Se corrigió localmente el fallback M3 y se añadieron pruebas unitarias. El
+workflow ahora espera a que M8 reporte readiness completa (incluidos consumidores
+RabbitMQ) antes del E2E y guarda logs de M3, M5, M6, M8 y RabbitMQ. Estos cambios
+todavía no se ejecutaron en Actions, por lo que el resultado sigue siendo FAIL.
+
+## Historial de revalidación local (anterior)
 
 **Overall: FAIL / NEEDS_SIGNOFF.** La última corrida E2E registrada llegó a
 15/19 pruebas; no se conservó su exit code. El fallo principal fue que M7 real
@@ -17,7 +37,7 @@ repitió el E2E: M5, M6, M8 y M9 fallaron o excedieron el tiempo de espera en la
 comprobaciones de inicio. No se debe declarar completa la integración ni
 confundir el sandbox con M7 real.
 
-## Última corrida de GitHub Actions
+## Antecedente: corrida #4 (superada por la #5)
 
 [Corrida #4](https://github.com/CodermatzValentino09/p3-ae1-2026/actions/runs/47610929974):
 **FAIL**. Las etapas A y B finalizaron correctamente; la etapa C falló y el
@@ -32,7 +52,7 @@ La corrección local preparada en `.github/workflows/e2e-integracion.yml` agrega
 causa del fallo. Esta corrección aún requiere publicarse y volver a ejecutar el
 workflow; hasta entonces el resultado permanece FAIL.
 
-## Evidencia de esta revalidación
+## Evidencia de la revalidación local anterior
 
 | Etapa | Estado | Exit code | Evidencia |
 |---|---|---:|---|
@@ -57,8 +77,8 @@ atribuir los timeouts actuales a una regresión de código o certificar el E2E.
 - M7 está simulado por un sandbox en memoria; los pagos se pierden al reiniciar.
   Esto verifica el contrato consumido por M6/M8, no persistencia ni integración
   real con Supabase/Mercado Pago.
-- M3 está usando el fallback local porque el hostname Supabase configurado no
-  resuelve.
+- En Actions #5, M3 propagó el error de Supabase y falló; el fallback en memoria
+  recién corregido no valida persistencia real de M3 en Supabase.
 - No hubo una corrida E2E verde con los nueve módulos. La corrida previa fue
   parcial (15/19); la posterior al sandbox quedó bloqueada antes de iniciar.
 - `M1_OPERADOR_PASSWORD` está en el entorno del contenedor M1, pero no en el
@@ -66,7 +86,7 @@ atribuir los timeouts actuales a una regresión de código o certificar el E2E.
 - No se creó ningún commit. El cambio de URLs se aplicó a contenedores locales,
   no a `.env` ni a archivos versionados.
 
-## Para reanudar
+## Pasos de reanudación local anteriores
 
 1. Cerrar aplicaciones innecesarias y asegurar recursos suficientes para Docker
    (al menos 4 CPU y 6 GB de RAM si el equipo lo permite); el estado observado

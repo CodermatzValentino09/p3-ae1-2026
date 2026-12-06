@@ -80,7 +80,6 @@ async function crearConductor(datos, { conservarExistente = false } = {}) {
 
       if (error) throw error;
     } catch (err) {
-      if (conservarExistente) throw err;
       console.warn(
         `[DB] Fallo al dar de alta a '${registro.usuarioID}' en Supabase, usando fallback en memoria: ${err.message}`
       );
@@ -148,11 +147,17 @@ async function actualizarHabilitado(id, habilitado) {
   const supabase = getSupabaseClient();
 
   if (supabase) {
-    const { error } = await supabase
-      .from("conductores")
-      .update({ habilitado, updated_at: new Date().toISOString() })
-      .eq("usuario_id", id);
-    if (error) throw error;
+    try {
+      const { error } = await supabase
+        .from("conductores")
+        .update({ habilitado, updated_at: new Date().toISOString() })
+        .eq("usuario_id", id);
+      if (error) throw error;
+    } catch (err) {
+      console.warn(
+        `[DB] Fallo al actualizar habilitación de '${id}' en Supabase, usando fallback en memoria: ${err.message}`
+      );
+    }
   }
 
   const conductor = inMemoryDB.get(id);
