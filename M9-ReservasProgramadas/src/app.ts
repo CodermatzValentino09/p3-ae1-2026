@@ -49,12 +49,7 @@ export const createApp = ({
             'https://nominatim.openstreetmap.org',
             'https://router.project-osrm.org',
           ],
-          imgSrc: [
-            "'self'",
-            'data:',
-            'https://tile.openstreetmap.org',
-            'https://*.tile.openstreetmap.org',
-          ],
+          imgSrc: ["'self'", 'data:', 'https://*.basemaps.cartocdn.com'],
           scriptSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
         },
