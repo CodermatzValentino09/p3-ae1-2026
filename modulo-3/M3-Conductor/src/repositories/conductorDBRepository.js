@@ -26,20 +26,33 @@ function perfilDesdeDB(data) {
 async function obtenerPerfilPorId(id) {
   const supabase = getSupabaseClient();
   if (supabase) {
-    const { data, error } = await supabase.from("conductores").select(camposPerfil).eq("usuario_id", id).maybeSingle();
-    if (error) throw error;
-    if (data) return perfilDesdeDB(data);
+    try {
+      const { data, error } = await supabase.from("conductores").select(camposPerfil).eq("usuario_id", id).maybeSingle();
+      if (error) throw error;
+      if (data) return perfilDesdeDB(data);
+    } catch (err) {
+      console.warn(
+        `[DB] Fallo al consultar perfil de '${id}' en Supabase, usando fallback en memoria: ${err.message}`
+      );
+    }
   }
   return inMemoryDB.get(id) || null;
 }
 
 async function obtenerPendientes() {
   const supabase = getSupabaseClient();
-  if (!supabase) return Array.from(inMemoryDB.values()).filter(perfil => perfil.habilitado === "pendiente");
-
-  const { data, error } = await supabase.from("conductores").select(camposPerfil).eq("habilitado", "pendiente");
-  if (error) throw error;
-  return data.map(perfilDesdeDB);
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.from("conductores").select(camposPerfil).eq("habilitado", "pendiente");
+      if (error) throw error;
+      return data.map(perfilDesdeDB);
+    } catch (err) {
+      console.warn(
+        `[DB] Fallo al consultar conductores pendientes en Supabase, usando fallback en memoria: ${err.message}`
+      );
+    }
+  }
+  return Array.from(inMemoryDB.values()).filter(perfil => perfil.habilitado === "pendiente");
 }
 
 /**

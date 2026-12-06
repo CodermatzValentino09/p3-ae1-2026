@@ -6,17 +6,32 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 let supabase = null;
 
-if (supabaseUrl && supabaseKey) {
+function isPlaceholderSupabaseUrl(rawUrl) {
   try {
-    supabase = createClient(supabaseUrl, supabaseKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      realtime: { params: { eventsPerSecond: 0 } }
-    });
-  } catch (err) {
+    const { hostname } = new URL(rawUrl);
+    return hostname === "invalid" || hostname.endsWith(".invalid");
+  } catch {
+    return false;
+  }
+}
+
+if (supabaseUrl && supabaseKey) {
+  if (isPlaceholderSupabaseUrl(supabaseUrl)) {
     console.warn(
-      `[Supabase] No se pudo inicializar el cliente (${err.message}). Se usa Redis/memoria.`
+      `[Supabase] URL placeholder '${supabaseUrl}' detectada: el módulo operará sin base de datos persistente (solo Redis/fallback en memoria).`
     );
-    supabase = null;
+  } else {
+    try {
+      supabase = createClient(supabaseUrl, supabaseKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        realtime: { params: { eventsPerSecond: 0 } }
+      });
+    } catch (err) {
+      console.warn(
+        `[Supabase] No se pudo inicializar el cliente (${err.message}). Se usa Redis/memoria.`
+      );
+      supabase = null;
+    }
   }
 } else {
   console.warn(
