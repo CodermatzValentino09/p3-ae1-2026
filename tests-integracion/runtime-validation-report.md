@@ -1,6 +1,6 @@
 # Informe de validación de integración E2E
 
-**Generado:** 2026-12-05T20:49:33-03:00  
+**Generado:** 2026-12-06T02:07:08-03:00
 **Objetivo:** integración local de los nueve módulos  
 **Suite:** `node --env-file=.env --test tests-integracion/flujo-completo.e2e.mjs`
 
@@ -16,6 +16,21 @@ M5, M6, M8 y M9 para que lo usaran, el stack no volvió a estar listo. No se
 repitió el E2E: M5, M6, M8 y M9 fallaron o excedieron el tiempo de espera en las
 comprobaciones de inicio. No se debe declarar completa la integración ni
 confundir el sandbox con M7 real.
+
+## Última corrida de GitHub Actions
+
+[Corrida #4](https://github.com/CodermatzValentino09/p3-ae1-2026/actions/runs/47610929974):
+**FAIL**. Las etapas A y B finalizaron correctamente; la etapa C falló y el
+paso de salud y el E2E quedaron omitidos. En el artefacto, `m5-db-migrate`
+terminó con código 0, M6 y M9 iniciaron, pero M8 entró en reinicio con el error
+`Configuración incompleta de M8: M2_INTERNAL_API_KEY`. Por lo tanto, esta
+corrida no ejecutó ninguna prueba E2E y no aporta un exit code de la suite.
+
+La corrección local preparada en `.github/workflows/e2e-integracion.yml` agrega
+`M2_INTERNAL_API_KEY=internal-dev`, que coincide con el valor por defecto de
+`INTERNAL_API_KEY` en M2. La advertencia de Node.js 20 de las acciones no fue la
+causa del fallo. Esta corrección aún requiere publicarse y volver a ejecutar el
+workflow; hasta entonces el resultado permanece FAIL.
 
 ## Evidencia de esta revalidación
 
