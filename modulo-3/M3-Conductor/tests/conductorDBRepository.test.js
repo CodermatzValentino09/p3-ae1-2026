@@ -329,4 +329,53 @@ test.describe('conductorDBRepository (RF 3.1 - Persistencia y fallback en memori
       expect(enMemoria).toEqual({ usuarioID: 'cond_003', disponible: true });
     });
   });
+
+  test.describe('obtenerPerfilPorId y obtenerPendientes (fallback)', () => {
+    test('obtenerPerfilPorId usa fallback a memoria cuando Supabase falla', { tag: '@unit' }, async () => {
+      await conductorDBRepository.crearConductor({
+        usuarioID: 'cond_perfil_fallback',
+        ciudad: 'Corrientes',
+        tipovehiculo: 'auto',
+        habilitado: 'activo'
+      });
+
+      const mockSupabase = {
+        from: createMockFn().mockReturnThis(),
+        select: createMockFn().mockReturnThis(),
+        eq: createMockFn().mockReturnThis(),
+        maybeSingle: createMockFn().mockResolvedValue({
+          data: null,
+          error: new Error('TypeError: fetch failed')
+        })
+      };
+      getSupabaseClient.mockReturnValue(mockSupabase);
+
+      const resultado = await conductorDBRepository.obtenerPerfilPorId('cond_perfil_fallback');
+
+      expect(resultado).toMatchObject({ usuarioID: 'cond_perfil_fallback', habilitado: 'activo' });
+    });
+
+    test('obtenerPendientes usa fallback a memoria cuando Supabase falla', { tag: '@unit' }, async () => {
+      await conductorDBRepository.crearConductor({
+        usuarioID: 'cond_pendiente_fallback',
+        ciudad: 'Corrientes',
+        tipovehiculo: 'auto',
+        habilitado: 'pendiente'
+      });
+
+      const mockSupabase = {
+        from: createMockFn().mockReturnThis(),
+        select: createMockFn().mockReturnThis(),
+        eq: createMockFn().mockResolvedValue({
+          data: null,
+          error: new Error('TypeError: fetch failed')
+        })
+      };
+      getSupabaseClient.mockReturnValue(mockSupabase);
+
+      const pendientes = await conductorDBRepository.obtenerPendientes();
+
+      expect(pendientes.some((p) => p.usuarioID === 'cond_pendiente_fallback')).toBe(true);
+    });
+  });
 });
