@@ -349,7 +349,8 @@ h2 {
   cursor: crosshair;
 }
 .reservation-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) saturate(0.28) brightness(0.82);
+  filter: none;
+
 }
 .reservation-map .leaflet-tooltip,
 .reservation-map .leaflet-control-zoom a {
@@ -1083,4 +1084,7 @@ dd {
   *::after {
     scroll-behavior: auto !important;
   }
+}
+.reservation-map .leaflet-tile-pane {
+  filter: none;
 }
