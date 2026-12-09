@@ -1088,3 +1088,11 @@ dd {
 .reservation-map .leaflet-tile-pane {
   filter: none;
 }
+.trip-countdown {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #d4ff3a;
+}
