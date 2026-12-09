@@ -587,6 +587,26 @@ const cancelReservation = async (reserva) => {
   if (editingId === reserva.id) resetForm();
   await loadReservations();
 };
+function formatCountdown(ms) {
+  if (ms <= 0) return 'Activ\u00e1ndose';
+  const total = Math.floor(ms / 1000);
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (d > 0) return `Sale en ${d} d ${h} h`;
+  if (h > 0) return `Sale en ${h} h ${m} min`;
+  return `Sale en ${m} min ${String(s).padStart(2, '0')} s`;
+}
+
+function updateCountdowns() {
+  const now = Date.now();
+  document.querySelectorAll('.trip-countdown').forEach((el) => {
+    el.textContent = formatCountdown(new Date(el.dataset.salida).getTime() - now);
+  });
+}
+
+setInterval(updateCountdowns, 1000);
 function renderReservations() {
   const filtered = reservas.filter(
     (reserva) => filter.value === 'TODOS' || reserva.estado === filter.value,
@@ -601,7 +621,13 @@ function renderReservations() {
     title.textContent = `${reserva.origen} → ${reserva.destino}`;
     meta.className = 'trip-meta';
     meta.textContent = `${reserva.vehiculo === 'AUTO' ? 'Auto' : 'Moto'} · ${reserva.assignedDriverId ? 'Conductor asignado' : 'Conductor por asignar'}`;
-    trip.append(title, meta);
+        trip.append(title, meta);
+    if (reserva.estado === 'PROGRAMADA') {
+      const countdown = document.createElement('span');
+      countdown.className = 'trip-countdown';
+      countdown.dataset.salida = reserva.fechaHoraProgramada;
+      trip.append(countdown);
+    }
     const status = document.createElement('span');
     status.className = `status status-${Object.hasOwn(statusLabels, reserva.estado) ? reserva.estado.toLowerCase() : 'cancelada'}`;
     status.textContent = statusLabels[reserva.estado] ?? reserva.estado;
@@ -620,6 +646,8 @@ function renderReservations() {
     );
     tableBody.append(row);
   }
+    updateCountdowns();
+  $('#table-frame').hidden = filtered.length === 0;
   $('#table-frame').hidden = filtered.length === 0;
   $('#empty-state').hidden = filtered.length > 0;
   $('#empty-title').textContent = loading
